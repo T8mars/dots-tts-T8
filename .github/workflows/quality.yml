@@ -11,6 +11,8 @@ permissions:
 jobs:
   python-quality:
     runs-on: windows-latest
+    env:
+      PYTHONPATH: ${{ github.workspace }}/src
     steps:
       - uses: actions/checkout@v4
         with:
