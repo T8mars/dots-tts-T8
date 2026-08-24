@@ -1,5 +1,17 @@
 # T8star-Aix dots.tts v0.6.0
 
+## 下载与安装
+
+1. 从本 Release 下载 `part001`、`part002`、`desktop-full-v0.6.0-parts.json`
+   和 `Join-T8star-Aix-dots-tts.ps1`，放在同一目录。
+2. 在该目录运行：
+   `powershell -ExecutionPolicy Bypass -File .\Join-T8star-Aix-dots-tts.ps1 -Manifest .\desktop-full-v0.6.0-parts.json`
+3. 脚本会逐卷校验并重组 `T8star-Aix-dots-tts-v0.6.0-win32-x64.7z`；解压后运行
+   `T8star-Aix-dots-tts.exe`。模型权重不随整合包分发，可在启动器内下载并校验。
+
+已有 v0.5.0 用户可使用 `desktop-update-v0.6.0-from-v0.5.0.zip`；所有资产摘要见
+`SHA256SUMS.txt`。本版暂未签名，Windows SmartScreen 可能显示提示。
+
 ## 语音编辑
 
 - 桌面启动器新增官方 `dots.tts.edit` 模型入口，直接复用上游 Edit Playground。
