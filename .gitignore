@@ -5,8 +5,15 @@ __pycache__/
 *.egg-info/
 build/
 dist/
+!apps/edit_playground/frontend/dist/
+!apps/edit_playground/frontend/dist/**
 .venv/
+.runtime-venv/
+.build-tools/
+.uv-cache/
+.hf-cache/
 venv/
+.python/
 
 # Tooling caches
 node_modules/
@@ -26,6 +33,16 @@ infer_output/
 smoke_accel/
 downloaded_data
 pretrained_models
+models/
+outputs/
+downloads/
+desktop/out/
+desktop/.vite/
+desktop/.smoke-userdata/
+desktop/.vendor/
+desktop/.vendor-cache/
+.tmp-release-validate/
+release/
 tmp_*
 temp_*
 debug_*

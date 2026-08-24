@@ -5,9 +5,9 @@ import sys
 import threading
 import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SRC_ROOT = REPO_ROOT / "src"
@@ -46,10 +46,33 @@ from apps.gradio.languages import (  # noqa: E402
     SUPPORTED_LANGUAGE_CODE_BY_NAME,
     build_language_choice_items,
 )
-from dots_tts.runtime import DotsTtsRuntime  # noqa: E402
 from dots_tts.utils.util import seed_everything  # noqa: E402
+from dots_tts_t8.long_text import (  # noqa: E402
+    assemble_speech_audio,
+    speech_plan_dict,
+    tokenizer_counter,
+)
+from dots_tts_t8.production import (  # noqa: E402
+    BatchControl,
+    GeneratedAudio,
+    VoiceProfile,
+    parse_voice_profiles,
+    run_batch_production,
+)
+from dots_tts_t8.text_planner import plan_speech  # noqa: E402
+from dots_tts_t8.timeline import cues_to_rows, save_timeline  # noqa: E402
+from dots_tts_t8.transcription import (  # noqa: E402
+    DEFAULT_ALIGNER_MODEL,
+    DEFAULT_ALIGNER_REVISION,
+    DEFAULT_ASR_MODEL,
+    DEFAULT_ASR_REVISION,
+    QwenAsrEngine,
+    transcription_cues,
+)
 
 ExecutionMode = Literal["generate", "generate_stream"]
+if TYPE_CHECKING:
+    from dots_tts.runtime import DotsTtsRuntime
 GRADIO_SYNTHESIS_MODE_CHOICES = (
     ("tts", "tts"),
     ("instruct_tts", "instruction_tts"),
@@ -94,7 +117,9 @@ def sync_default_prompt_library(
     )
 
     source_assets = {
-        asset.name: asset for asset in sorted(source_dir.iterdir()) if _is_prompt_asset(asset)
+        asset.name: asset
+        for asset in sorted(source_dir.iterdir())
+        if _is_prompt_asset(asset)
     }
     copied_count = 0
     for asset_name, source_asset in source_assets.items():
@@ -147,7 +172,9 @@ def discover_prompt_presets(
     prompt_text_map = _load_prompt_text_map(Path(mapping_file))
     prompt_audio_paths = [
         audio_path
-        for audio_path in sorted(prompts_dir.iterdir(), key=lambda path: (path.stem == "child", path.stem))
+        for audio_path in sorted(
+            prompts_dir.iterdir(), key=lambda path: (path.stem == "child", path.stem)
+        )
         if audio_path.is_file() and audio_path.suffix.lower() in PROMPT_AUDIO_SUFFIXES
     ]
     return tuple(
@@ -163,7 +190,10 @@ def discover_prompt_presets(
 def build_prompt_choice_items(
     prompt_presets: tuple[PromptPreset, ...],
 ) -> list[tuple[str, str]]:
-    return [("No Preset", DEFAULT_PROMPT_NONE), *[(preset.name, preset.name) for preset in prompt_presets]]
+    return [
+        ("No Preset", DEFAULT_PROMPT_NONE),
+        *[(preset.name, preset.name) for preset in prompt_presets],
+    ]
 
 
 def resolve_default_prompt_selection(
@@ -174,7 +204,11 @@ def resolve_default_prompt_selection(
         return DEFAULT_PROMPT_NONE, None, ""
 
     preset_by_name = {preset.name: preset for preset in prompt_presets}
-    selected_name = default_prompt_name if default_prompt_name in preset_by_name else prompt_presets[0].name
+    selected_name = (
+        default_prompt_name
+        if default_prompt_name in preset_by_name
+        else prompt_presets[0].name
+    )
     selected_preset = preset_by_name[selected_name]
     return selected_name, selected_preset.audio_path, selected_preset.prompt_text
 
@@ -203,7 +237,9 @@ def discover_local_model_choices(repo_root: Path = REPO_ROOT) -> list[str]:
     )
 
 
-def resolve_model_name_or_path(model_name_or_path: str, repo_root: Path = REPO_ROOT) -> str:
+def resolve_model_name_or_path(
+    model_name_or_path: str, repo_root: Path = REPO_ROOT
+) -> str:
     normalized = model_name_or_path.strip()
     if not normalized:
         raise ValueError("model_name_or_path 不能为空。")
@@ -357,6 +393,9 @@ class SynthesisRequest:
     speaker_scale: float = DEFAULT_SPEAKER_SCALE
     normalize_text: bool = False
     seed: int = DEFAULT_SEED
+    long_text_enabled: bool = True
+    max_segment_tokens: int = 120
+    segment_gap_ms: int = 200
 
 
 @dataclass(frozen=True)
@@ -366,11 +405,65 @@ class SynthesisResult:
     status: str
 
 
+@dataclass(frozen=True)
+class BatchSynthesisRequest:
+    input_paths: tuple[str, ...]
+    base_request: SynthesisRequest
+    speaker_mapping: str = ""
+    pronunciation: str = ""
+    max_retries: int = 2
+    resume: bool = True
+    retry_failed_only: bool = False
+    subtitle_fit_mode: str = "shrink"
+    audio_formats: tuple[str, ...] = ("wav",)
+    target_lufs: float | None = None
+    video_path: str | None = None
+    ffmpeg_path: str | None = None
+
+
+@dataclass(frozen=True)
+class BatchSynthesisResult:
+    preview_audio_path: str | None
+    archive_path: str
+    report: dict[str, Any]
+    status: str
+
+
+@dataclass(frozen=True)
+class TranscriptionRequest:
+    audio_path: str
+    language: str | None = None
+    diarize: bool = True
+    speaker_count: int = 0
+    speaker_similarity_threshold: float = 0.72
+    asr_model: str = DEFAULT_ASR_MODEL
+    asr_revision: str | None = DEFAULT_ASR_REVISION
+    aligner_model: str | None = DEFAULT_ALIGNER_MODEL
+    aligner_revision: str | None = DEFAULT_ALIGNER_REVISION
+    device: str = "auto"
+    release_after_run: bool = False
+
+
+@dataclass(frozen=True)
+class TranscriptionOutput:
+    rows: list[list[Any]]
+    srt_path: str
+    json_path: str
+    report: dict[str, Any]
+    status: str
+
+
 class GradioAppService:
     def __init__(self, config: GradioAppConfig):
         self.config = config
         self.config.output_dir.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
+        self._batch_control_lock = threading.Lock()
+        self._active_batch_control: BatchControl | None = None
+        self._last_batch_state = "idle"
+        self._asr_lock = threading.Lock()
+        self._asr_engine: QwenAsrEngine | None = None
+        self._asr_key: tuple[Any, ...] | None = None
         self._runtime: DotsTtsRuntime | None = None
         self._runtime_model_name_or_path: str | None = None
         logger.info(
@@ -391,7 +484,9 @@ class GradioAppService:
             "default_model_name_or_path": self.config.default_model_name_or_path,
             "local_model_choices": list(self.config.local_model_choices),
             "prompts_dir": str(self.config.prompts_dir),
-            "prompt_preset_names": [preset.name for preset in self.config.prompt_presets],
+            "prompt_preset_names": [
+                preset.name for preset in self.config.prompt_presets
+            ],
             "default_prompt_name": self.config.default_prompt_name,
             "output_dir": str(self.config.output_dir),
             "output_retention_count": self.config.output_retention_count,
@@ -426,10 +521,13 @@ class GradioAppService:
             model_name_or_path,
             repo_root=self.config.repo_root,
         )
+        self._release_asr_engine()
         if (
             self._runtime is None
             or self._runtime_model_name_or_path != resolved_model_name_or_path
         ):
+            from dots_tts.runtime import DotsTtsRuntime
+
             logger.info(
                 "Gradio runtime cache miss: requested_model={} resolved_model={} "
                 "max_generate_length={} execution_mode={} precision={} optimize={}",
@@ -459,6 +557,111 @@ class GradioAppService:
                 self.config.optimize,
             )
         return self._runtime, resolved_model_name_or_path
+
+    def _release_asr_engine(self) -> None:
+        with self._asr_lock:
+            engine = self._asr_engine
+            self._asr_engine = None
+            self._asr_key = None
+            if engine is not None:
+                engine.release()
+
+    def _release_tts_runtime(self) -> None:
+        self._runtime = None
+        self._runtime_model_name_or_path = None
+        import gc
+
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
+    def transcribe(self, request: TranscriptionRequest) -> TranscriptionOutput:
+        source = Path(request.audio_path).expanduser().resolve()
+        if not source.is_file():
+            raise FileNotFoundError(f"ASR 音频不存在：{source}")
+        if not 0 <= int(request.speaker_count) <= 32:
+            raise ValueError("speaker_count 必须为 0（自动）或 1–32。")
+        if not 0.4 <= float(request.speaker_similarity_threshold) <= 0.95:
+            raise ValueError("说话人相似度阈值必须在 0.4–0.95。")
+        with self._lock:
+            self._release_tts_runtime()
+            with self._asr_lock:
+                engine = self._get_asr_engine_unlocked(request)
+                result = engine.transcribe(
+                    source,
+                    language=(request.language or "").strip() or None,
+                    diarize=bool(request.diarize),
+                    speaker_count=int(request.speaker_count),
+                    speaker_model_dir=(
+                        resolve_model_name_or_path(
+                            self.config.default_model_name_or_path,
+                            repo_root=self.config.repo_root,
+                        )
+                        if request.diarize
+                        else None
+                    ),
+                    speaker_similarity_threshold=float(
+                        request.speaker_similarity_threshold
+                    ),
+                )
+                rows = cues_to_rows(transcription_cues(result))
+                output_root = self.config.output_dir / "transcriptions"
+                name = f"{source.stem}-{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}"
+                srt_path = save_timeline(output_root, name, rows, "srt")
+                json_path = save_timeline(output_root, name, rows, "json")
+                report = result.as_dict()
+                report.update(
+                    {
+                        "audio_path": str(source),
+                        "srt_path": str(srt_path),
+                        "json_path": str(json_path),
+                    }
+                )
+                if request.release_after_run:
+                    engine.release()
+                    self._asr_engine = None
+                    self._asr_key = None
+        status = (
+            f"转写完成：{len(rows)} 段 | 语言 {result.language or '未知'} | "
+            f"说话人分离 {'开启' if result.diarized else '关闭'}。"
+        )
+        return TranscriptionOutput(
+            rows=rows,
+            srt_path=str(srt_path),
+            json_path=str(json_path),
+            report=report,
+            status=status,
+        )
+
+    def _get_asr_engine_unlocked(self, request: TranscriptionRequest) -> QwenAsrEngine:
+        device = request.device.strip() or "auto"
+        if device == "auto":
+            device = "cuda:0" if torch.cuda.is_available() else "cpu"
+        model = request.asr_model.strip() or DEFAULT_ASR_MODEL
+        aligner = (request.aligner_model or "").strip() or None
+        model_revision = request.asr_revision if model == DEFAULT_ASR_MODEL else None
+        aligner_revision = (
+            request.aligner_revision if aligner == DEFAULT_ALIGNER_MODEL else None
+        )
+        key = (
+            model,
+            model_revision,
+            aligner,
+            aligner_revision,
+            device,
+        )
+        if self._asr_engine is None or self._asr_key != key:
+            if self._asr_engine is not None:
+                self._asr_engine.release()
+            self._asr_engine = QwenAsrEngine(
+                model,
+                model_revision=model_revision,
+                aligner_name_or_path=aligner,
+                aligner_revision=aligner_revision,
+                device=device,
+            )
+            self._asr_key = key
+        return self._asr_engine
 
     def sampling_controls(self) -> dict[str, Any]:
         """Return the fixed model's artifact-resolved sampling UI contract."""
@@ -561,6 +764,77 @@ class GradioAppService:
             "chunk_count": len(chunks),
         }
 
+    def _run_generation(
+        self,
+        runtime: DotsTtsRuntime,
+        request: SynthesisRequest,
+    ) -> dict[str, Any]:
+        if request.execution_mode == "generate_stream":
+            return self._run_stream_generation(runtime, request)
+        result = runtime.generate(**self._build_runtime_generate_kwargs(request))
+        result["chunk_count"] = 1
+        return result
+
+    def _run_long_text_generation(
+        self,
+        runtime: DotsTtsRuntime,
+        request: SynthesisRequest,
+    ) -> dict[str, Any]:
+        plan = plan_speech(
+            request.text,
+            max_tokens=request.max_segment_tokens,
+            segment_gap_ms=request.segment_gap_ms,
+            count_tokens=tokenizer_counter(runtime.model.tokenizer),
+        )
+        if not plan.segments:
+            raise ValueError("待合成文本不包含可朗读内容。")
+
+        started_at = time.time()
+        segment_results: list[dict[str, Any]] = []
+        for segment in plan.segments:
+            segment_seed = (request.seed + segment.index) & 0xFFFFFFFF
+            seed_everything(segment_seed)
+            segment_request = replace(
+                request,
+                text=segment.text,
+                seed=segment_seed,
+                long_text_enabled=False,
+            )
+            segment_results.append(self._run_generation(runtime, segment_request))
+
+        sample_rates = {
+            int(segment_result["sample_rate"]) for segment_result in segment_results
+        }
+        if len(sample_rates) != 1:
+            raise ValueError(f"长文本分段采样率不一致：{sorted(sample_rates)}")
+        sample_rate = sample_rates.pop()
+        assembly = assemble_speech_audio(
+            plan,
+            [segment_result["audio"] for segment_result in segment_results],
+            sample_rate=sample_rate,
+        )
+        elapsed_seconds = time.time() - started_at
+        audio_seconds = assembly.total_samples / sample_rate
+        return {
+            "fid": f"long-{self._build_stream_request_id(runtime, request)}",
+            "audio": assembly.waveform,
+            "sample_rate": sample_rate,
+            "time_used": elapsed_seconds,
+            "rtf": (
+                elapsed_seconds / audio_seconds if audio_seconds > 0 else float("inf")
+            ),
+            "chunk_count": sum(
+                int(segment_result.get("chunk_count", 1))
+                for segment_result in segment_results
+            ),
+            "segment_count": len(plan.segments),
+            "segment_seeds": [
+                (request.seed + segment.index) & 0xFFFFFFFF for segment in plan.segments
+            ],
+            "plan": speech_plan_dict(plan),
+            "assembly": assembly.as_dict(),
+        }
+
     def warmup(self, text: str | None = None) -> dict[str, Any]:
         warmup_text = (text or "").strip() or DEFAULT_WARMUP_TEXT.strip()
         if not warmup_text:
@@ -604,7 +878,9 @@ class GradioAppService:
                     result = self._run_stream_generation(runtime, warmup_request)
                 else:
                     start_time = time.time()
-                    result = runtime.generate(**self._build_runtime_generate_kwargs(warmup_request))
+                    result = runtime.generate(
+                        **self._build_runtime_generate_kwargs(warmup_request)
+                    )
                     result["time_used"] = time.time() - start_time
                     result["chunk_count"] = 1
                 audio_samples = int(result["audio"].shape[-1])
@@ -662,6 +938,12 @@ class GradioAppService:
             )
 
         resolved_seed = int(request.seed)
+        resolved_max_segment_tokens = int(request.max_segment_tokens)
+        if resolved_max_segment_tokens <= 0:
+            raise ValueError("max_segment_tokens must be positive.")
+        resolved_segment_gap_ms = int(request.segment_gap_ms)
+        if resolved_segment_gap_ms < 0:
+            raise ValueError("segment_gap_ms cannot be negative.")
         return SynthesisRequest(
             model_name_or_path=request.model_name_or_path.strip(),
             text=normalized_text,
@@ -676,6 +958,9 @@ class GradioAppService:
             speaker_scale=float(request.speaker_scale),
             normalize_text=bool(request.normalize_text),
             seed=resolved_seed,
+            long_text_enabled=bool(request.long_text_enabled),
+            max_segment_tokens=resolved_max_segment_tokens,
+            segment_gap_ms=resolved_segment_gap_ms,
         )
 
     def _build_output_path(self) -> Path:
@@ -737,13 +1022,11 @@ class GradioAppService:
                     normalized_request.execution_mode,
                     normalized_request.seed,
                 )
-                if normalized_request.execution_mode == "generate_stream":
-                    result = self._run_stream_generation(runtime, normalized_request)
+                if normalized_request.long_text_enabled:
+                    result = self._run_long_text_generation(runtime, normalized_request)
                 else:
-                    result = runtime.generate(
-                        **self._build_runtime_generate_kwargs(normalized_request)
-                    )
-                    result["chunk_count"] = 1
+                    seed_everything(normalized_request.seed)
+                    result = self._run_generation(runtime, normalized_request)
                 audio_path = self._write_audio(result["audio"], result["sample_rate"])
             except Exception:
                 logger.exception(
@@ -781,7 +1064,13 @@ class GradioAppService:
                 "rtf": round(float(result["rtf"]), 4),
                 "seed": normalized_request.seed,
                 "output_path": audio_path,
+                "long_text_enabled": normalized_request.long_text_enabled,
+                "segment_count": int(result.get("segment_count", 1)),
             }
+            if "plan" in result:
+                metrics["plan"] = result["plan"]
+                metrics["assembly"] = result["assembly"]
+                metrics["segment_seeds"] = result["segment_seeds"]
             logger.info(
                 "Gradio request output ready: request_id={} execution_mode={} resolved_model_name_or_path={} output_path={}",
                 metrics["request_id"],
@@ -794,10 +1083,183 @@ class GradioAppService:
                 f"模式 {metrics['execution_mode']} | "
                 f"耗时 {metrics['elapsed_seconds']}s | "
                 f"音频 {metrics['audio_seconds']}s | "
-                f"RTF {metrics['rtf']}"
+                f"RTF {metrics['rtf']} | "
+                f"分段 {metrics['segment_count']}"
             )
             return SynthesisResult(
                 audio_path=audio_path,
                 metrics=metrics,
                 status=status,
             )
+
+    def _resolve_project_voice(self, profile: VoiceProfile) -> VoiceProfile:
+        if not profile.preset:
+            return profile
+        audio_path, prompt_text = resolve_prompt_selection(
+            profile.preset,
+            self.config.prompt_presets,
+        )
+        if not audio_path:
+            available = [preset.name for preset in self.config.prompt_presets]
+            raise ValueError(
+                f"Unknown voice preset {profile.preset!r} for speaker "
+                f"{profile.speaker!r}. Available: {available}"
+            )
+        return VoiceProfile(
+            speaker=profile.speaker,
+            preset=profile.preset,
+            prompt_audio_path=audio_path,
+            prompt_text=profile.prompt_text or prompt_text,
+            language=profile.language,
+        )
+
+    @staticmethod
+    def _voice_fingerprint(profile: VoiceProfile | None) -> dict[str, Any] | None:
+        if profile is None:
+            return None
+        result = profile.as_dict()
+        if profile.prompt_audio_path:
+            path = Path(profile.prompt_audio_path).expanduser().resolve()
+            result["prompt_audio_path"] = str(path)
+            if path.is_file():
+                stat = path.stat()
+                result["audio_size"] = stat.st_size
+                result["audio_mtime_ns"] = stat.st_mtime_ns
+        return result
+
+    def generate_batch(self, request: BatchSynthesisRequest) -> BatchSynthesisResult:
+        if not request.input_paths:
+            raise ValueError("请上传 TXT/SRT/VTT，或填写本地文件/文件夹路径。")
+        if int(request.max_retries) < 0:
+            raise ValueError("max_retries cannot be negative.")
+        if not hasattr(self, "_batch_control_lock"):
+            self._batch_control_lock = threading.Lock()
+            self._active_batch_control = None
+            self._last_batch_state = "idle"
+        base = self._normalize_request(request.base_request)
+        parsed_profiles = parse_voice_profiles(request.speaker_mapping)
+        profiles = {
+            speaker: self._resolve_project_voice(profile)
+            for speaker, profile in parsed_profiles.items()
+        }
+        fallback = (
+            VoiceProfile(
+                speaker="__fallback__",
+                prompt_audio_path=base.prompt_audio_path,
+                prompt_text=base.prompt_text,
+                language=base.language,
+            )
+            if base.prompt_audio_path
+            else None
+        )
+        events: list[dict[str, Any]] = []
+        control = BatchControl()
+        with self._batch_control_lock:
+            active = self._active_batch_control
+            if active is not None and active.state in {"running", "paused"}:
+                raise RuntimeError("已有字幕/批量工程正在运行。")
+            self._active_batch_control = control
+            self._last_batch_state = "running"
+
+        def progress(event: dict[str, Any]) -> None:
+            events.append(event)
+            if len(events) > 200:
+                del events[:-200]
+
+        def generate_segment(segment, voice, segment_seed):
+            selected = voice or fallback
+            segment_request = replace(
+                base,
+                text=segment.text,
+                prompt_audio_path=(
+                    selected.prompt_audio_path if selected is not None else None
+                ),
+                prompt_text=(selected.prompt_text if selected is not None else None),
+                language=(
+                    selected.language
+                    if selected is not None and selected.language
+                    else base.language
+                ),
+                seed=int(segment_seed),
+                long_text_enabled=True,
+            )
+            result = self.generate(segment_request)
+            return GeneratedAudio(result.audio_path, result.metrics)
+
+        fingerprint_context = {
+            "model_name_or_path": base.model_name_or_path,
+            "execution_mode": base.execution_mode,
+            "template_name": base.template_name,
+            "language": base.language,
+            "ode_method": base.ode_method,
+            "num_steps": base.num_steps,
+            "guidance_scale": base.guidance_scale,
+            "speaker_scale": base.speaker_scale,
+            "normalize_text": base.normalize_text,
+            "max_segment_tokens": base.max_segment_tokens,
+            "voices": {
+                speaker: self._voice_fingerprint(profile)
+                for speaker, profile in profiles.items()
+            },
+            "fallback": self._voice_fingerprint(fallback),
+        }
+        try:
+            result = run_batch_production(
+                request.input_paths,
+                self.config.output_dir / "projects",
+                generate_segment,
+                pronunciation=request.pronunciation,
+                voice_profiles=profiles,
+                fallback_voice=fallback,
+                seed=base.seed,
+                max_retries=int(request.max_retries),
+                resume=bool(request.resume),
+                segment_gap_ms=base.segment_gap_ms,
+                fingerprint_context=fingerprint_context,
+                progress=progress,
+                control=control,
+                retry_failed_only=bool(request.retry_failed_only),
+                subtitle_fit_mode=request.subtitle_fit_mode,
+                audio_formats=request.audio_formats,
+                target_lufs=request.target_lufs,
+                video_path=request.video_path,
+                ffmpeg_path=request.ffmpeg_path,
+            )
+        finally:
+            with self._batch_control_lock:
+                self._last_batch_state = control.state
+                if self._active_batch_control is control:
+                    self._active_batch_control = None
+        report = result.as_dict()
+        report["events"] = events
+        with self._batch_control_lock:
+            self._last_batch_state = result.status
+        preview = result.projects[0].audio_path if result.projects else None
+        status = (
+            f"队列 {result.status}；完成 {len(result.projects)} 个工程，"
+            f"失败 {len(result.failures)} 个；"
+            f"ZIP：{Path(result.archive_path).name}"
+        )
+        return BatchSynthesisResult(
+            preview_audio_path=preview,
+            archive_path=result.archive_path,
+            report=report,
+            status=status,
+        )
+
+    def batch_control(self, action: str) -> str:
+        with self._batch_control_lock:
+            control = self._active_batch_control
+            if control is None:
+                return f"当前没有运行中的批量工程；上一状态：{self._last_batch_state}。"
+            if action == "pause":
+                state = control.pause()
+            elif action == "resume":
+                state = control.resume()
+            elif action == "cancel":
+                state = control.cancel()
+            else:
+                raise ValueError(f"Unknown batch action: {action}")
+            self._last_batch_state = state
+        labels = {"running": "运行中", "paused": "已暂停", "cancelled": "正在取消"}
+        return f"批量工程：{labels.get(state, state)}。"

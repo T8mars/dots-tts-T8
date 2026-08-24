@@ -1,0 +1,42 @@
+name: T8 integration quality
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python-quality:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Install test tools without publishing packages
+        run: python -m pip install "pytest>=8,<9" "ruff>=0.15,<0.16"
+      - name: Compile T8 integration sources
+        run: python -m compileall -q src/dots_tts_t8 scripts tools tests
+      - name: Lint T8 integration sources
+        run: python -m ruff check src/dots_tts_t8 scripts tools tests
+      - name: Run dependency-light release tests
+        run: python -m pytest -q tests/test_t8_environment.py tests/test_t8_model_catalog.py tests/test_t8_split_release_asset.py tests/test_t8_desktop_update.py
+
+  desktop-quality:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+        working-directory: desktop
+      - run: npm test
+        working-directory: desktop

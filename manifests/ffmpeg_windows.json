@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "name": "FFmpeg n8.1 LGPL shared Windows x64",
+  "version": "n8.1.2-44-g7c533d0f86-20260823",
+  "source": "https://github.com/BtbN/FFmpeg-Builds/releases/tag/latest",
+  "archive_url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-win64-lgpl-shared-8.1.zip",
+  "archive_size": 70830553,
+  "archive_sha256": "5a8278d43291930cc36e4da4486cf57f1ba7c1e88058addb4fc81fb32541e003",
+  "archive_root": "ffmpeg-n8.1-latest-win64-lgpl-shared-8.1",
+  "license": "LGPL-3.0-or-later",
+  "files": [
+    {"path": "LICENSE.txt", "size": 7651, "sha256": "da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768"},
+    {"path": "bin/avcodec-62.dll", "size": 70868992, "sha256": "3515cd23d748447001acfc25451a1eeb11648525a56cfe325f2bbf14a1b5166c"},
+    {"path": "bin/avdevice-62.dll", "size": 3923968, "sha256": "82331f8a68937f99328f249b2506ab92154bd5fc9ee3450ecc7a48d7524cec92"},
+    {"path": "bin/avfilter-11.dll", "size": 30029312, "sha256": "892111ee5d21298ed4bb48d4ca9df69a7cb1d223689295a512d92fae8185f1e2"},
+    {"path": "bin/avformat-62.dll", "size": 22107136, "sha256": "d46f8dc9531109e78a0e1f2f5ee9eea7d6d95c8b30a451978196ddb474cb24ea"},
+    {"path": "bin/avutil-60.dll", "size": 2937344, "sha256": "069ff6a33c77b889820522c5483bead7aa359a614189e63a6dd83750b80d31be"},
+    {"path": "bin/ffmpeg.exe", "size": 541184, "sha256": "adf104d3c1eeb1f10ec740ccd3a839e59bf530383677545e7dc24f98ba0e94f4"},
+    {"path": "bin/swresample-6.dll", "size": 722944, "sha256": "f3380401a8504d61927aedf363ea109793038b94981d0fa883251c388e28af1e"},
+    {"path": "bin/swscale-9.dll", "size": 12759040, "sha256": "b3b7d2d2a85d5574e85eb1ec3c7560b395198148f65ad5c7839c681546de038d"}
+  ]
+}

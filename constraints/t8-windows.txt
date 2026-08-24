@@ -1,0 +1,25 @@
+# T8star-Aix Windows integration lock for dots.tts v0.3.1.
+#
+# The upstream recommended lock requests gradio==6.17.0, a release that is not
+# present on PyPI as of 2026-08-23. 6.17.3 is the nearest available patch in
+# the same upstream-supported >=6.17,<7 range. All other upstream pins are
+# intentionally preserved except Transformers 4.57.6, required by qwen-asr 0.0.6.
+torch==2.8.0
+torchaudio==2.8.0
+transformers==4.57.6
+librosa==0.11.0
+soundfile==0.13.1
+numpy==2.2.6
+pydantic==2.12.5
+PyYAML==6.0.3
+safetensors==0.8.0rc0
+gradio==6.17.3
+hf-xet==1.6.0
+
+# Optional `full` extra.
+accelerate==1.12.0
+tensorboard==2.20.0
+ruff==0.15.12
+
+# Optional `edit_playground_asr` extra.
+qwen-asr==0.0.6

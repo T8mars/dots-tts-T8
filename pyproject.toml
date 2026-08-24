@@ -52,12 +52,17 @@ dependencies = [
     "torchdiffeq",
     "tqdm",
     "lingua-language-detector",
-    "WeTextProcessing",
 ]
 
 [project.optional-dependencies]
+text_normalization = [
+    "WeTextProcessing",
+]
 edit_playground_asr = [
     "qwen-asr==0.0.6",
+]
+test = [
+    "pytest>=8.0",
 ]
 full = [
     "accelerate>=1.12.0",
@@ -82,7 +87,11 @@ include-package-data = false
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["dots_tts*"]
+include = ["dots_tts*", "dots_tts_t8*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "comfyui-dots-tts-T8/tests"]
+addopts = "-q"
 
 [tool.ruff]
 target-version = "py310"

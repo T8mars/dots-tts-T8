@@ -112,4 +112,7 @@ SUPPORTED_LANGUAGE_CODE_BY_NAME = {
 
 
 def build_language_choice_items() -> list[tuple[str, str]]:
-    return [("不指定", ""), *[(name, code) for name, code in SUPPORTED_LANGUAGE_CODE_BY_NAME.items()]]
+    return [
+        ("不指定", ""),
+        *[(name, code) for name, code in SUPPORTED_LANGUAGE_CODE_BY_NAME.items()],
+    ]

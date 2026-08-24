@@ -1,0 +1,3 @@
+[submodule "comfyui-dots-tts-T8"]
+	path = comfyui-dots-tts-T8
+	url = https://github.com/T8mars/comfyui-dots-tts-T8.git

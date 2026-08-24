@@ -52,7 +52,9 @@ class _CompletedTrainingStep:
     learning_rate: float
     grad_norm_value: float
 
+
 # endregion Training Step State
+
 
 class DotsTtsTrainingRun:
     # region Lifecycle
@@ -109,8 +111,8 @@ class DotsTtsTrainingRun:
         )
         self.unwrapped_model = self.accelerator.unwrap_model(self.model)
         expected_sample_rate = int(self.unwrapped_model.config.vocoder.sample_rate)
-        expected_audio_samples_per_llm_token = (
-            int(self.unwrapped_model.hop_size) * int(self.unwrapped_model.config.patch_size)
+        expected_audio_samples_per_llm_token = int(self.unwrapped_model.hop_size) * int(
+            self.unwrapped_model.config.patch_size
         )
         if int(self.cfg.train_data.train_audio_sample_rate) != expected_sample_rate:
             raise ValueError(
@@ -145,7 +147,9 @@ class DotsTtsTrainingRun:
                 )
 
         if self.accelerator.is_main_process:
-            total_params = sum(param.numel() for param in self.unwrapped_model.parameters())
+            total_params = sum(
+                param.numel() for param in self.unwrapped_model.parameters()
+            )
             trainable_params = sum(
                 param.numel()
                 for param in self.unwrapped_model.parameters()
@@ -172,10 +176,7 @@ class DotsTtsTrainingRun:
         )
 
         self.val_loader = None
-        if (
-            self.cfg.train.eval_interval is not None
-            or self.cfg.train.run_eval_on_start
-        ):
+        if self.cfg.train.eval_interval is not None or self.cfg.train.run_eval_on_start:
             if self.cfg.val_data is None:
                 raise ValueError(
                     "Validation requires val_data when eval_interval or "
@@ -285,6 +286,7 @@ class DotsTtsTrainingRun:
             "In-memory prefetch and batching state is rebuilt on restart, so only "
             "committed sample progress is resumed."
         )
+
     # endregion Lifecycle
 
     # region Training Step Pipeline
@@ -381,9 +383,18 @@ class DotsTtsTrainingRun:
 
         consumed_counts = train_utils.sum_integer_counters_across_ranks(
             [
-                sum(int(batch["input_ids_lengths"].sum().item()) for batch in micro_batches),
-                sum(int(batch["num_audio_tokens"].sum().item()) for batch in micro_batches),
-                sum(int(batch["num_text_tokens"].sum().item()) for batch in micro_batches),
+                sum(
+                    int(batch["input_ids_lengths"].sum().item())
+                    for batch in micro_batches
+                ),
+                sum(
+                    int(batch["num_audio_tokens"].sum().item())
+                    for batch in micro_batches
+                ),
+                sum(
+                    int(batch["num_text_tokens"].sum().item())
+                    for batch in micro_batches
+                ),
             ],
             device=self.accelerator.device,
         )
@@ -537,6 +548,7 @@ class DotsTtsTrainingRun:
             learning_rate=learning_rate,
             grad_norm_value=grad_norm_value,
         )
+
     # endregion Training Step Pipeline
 
     # region Validation
@@ -576,7 +588,9 @@ class DotsTtsTrainingRun:
                     batch_loss_totals, batch_loss_denominators = (
                         loss_ops.collapse_loss_terms(loss_terms)
                     )
-                    batch_loss_totals = loss_ops.to_host_named_scalars(batch_loss_totals)
+                    batch_loss_totals = loss_ops.to_host_named_scalars(
+                        batch_loss_totals
+                    )
                     batch_loss_denominators = loss_ops.to_host_named_scalars(
                         batch_loss_denominators
                     )
@@ -629,11 +643,9 @@ class DotsTtsTrainingRun:
                 source_loss_totals,
                 device=self.accelerator.device,
             )
-            source_loss_denominators = (
-                loss_ops.sum_grouped_named_scalars_across_ranks(
-                    source_loss_denominators,
-                    device=self.accelerator.device,
-                )
+            source_loss_denominators = loss_ops.sum_grouped_named_scalars_across_ranks(
+                source_loss_denominators,
+                device=self.accelerator.device,
             )
 
             if processed_batches <= 0:
@@ -682,6 +694,7 @@ class DotsTtsTrainingRun:
                 num_processes=int(getattr(self.accelerator, "num_processes", 1)),
             )
             raise
+
     # endregion Validation
 
     # region Checkpointing
@@ -704,6 +717,7 @@ class DotsTtsTrainingRun:
                 "state_dict": self.scheduler.state_dict(),
             },
         )
+
     # endregion Checkpointing
 
     # region Debug Logging
@@ -743,6 +757,7 @@ class DotsTtsTrainingRun:
             grad_clip_norm=float(self.cfg.train.grad_clip_norm),
         ):
             self.accelerator.print(line)
+
     # endregion Debug Logging
 
 

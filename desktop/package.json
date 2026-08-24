@@ -1,0 +1,24 @@
+{
+  "name": "t8star-aix-dots-tts-desktop",
+  "productName": "T8star-Aix · dots.tts",
+  "version": "0.6.0",
+  "description": "Windows desktop integration for dots.tts by T8star-Aix",
+  "main": "src/main.js",
+  "author": "T8star-Aix",
+  "license": "Apache-2.0",
+  "private": true,
+  "scripts": {
+    "start": "electron-forge start",
+    "test": "node --test tests/*.test.js",
+    "package": "electron-forge package",
+    "make": "electron-forge make",
+    "verify:runtime": "node scripts/verify-runtime.js",
+    "verify:signature": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoProfile -ExecutionPolicy Bypass -File ../tools/verify_authenticode.ps1"
+  },
+  "devDependencies": {
+    "@electron-forge/cli": "7.11.2",
+    "@electron-forge/maker-squirrel": "7.11.2",
+    "@electron-forge/maker-zip": "7.11.2",
+    "electron": "43.3.0"
+  }
+}

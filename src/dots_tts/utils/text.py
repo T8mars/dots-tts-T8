@@ -2,12 +2,26 @@ from __future__ import annotations
 
 import re
 from functools import lru_cache
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from langcodes import Language as LangcodesLanguage
 from lingua import Language, LanguageDetectorBuilder
-from tn.chinese.normalizer import Normalizer as ZhNormalizer
-from tn.english.normalizer import Normalizer as EnNormalizer
+
+if TYPE_CHECKING:
+    from tn.chinese.normalizer import Normalizer as ZhNormalizer
+    from tn.english.normalizer import Normalizer as EnNormalizer
+
+
+class TextNormalizationUnavailableError(RuntimeError):
+    """Raised when optional WeTextProcessing support is not installed."""
+
+
+def _normalizer_import_error(exc: ImportError) -> TextNormalizationUnavailableError:
+    return TextNormalizationUnavailableError(
+        "Text normalization requires the optional WeTextProcessing dependency. "
+        "It is disabled in the T8 Windows runtime because pynini has no supported "
+        "Windows wheel. Leave normalize_text disabled or pre-normalize the text."
+    )
 
 TextLanguage = Literal["zh", "en", "unknown"]
 
@@ -15,12 +29,20 @@ _WHITESPACE_PATTERN = re.compile(r"\s+")
 
 
 @lru_cache(maxsize=1)
-def get_chinese_text_normalizer() -> ZhNormalizer:
+def get_chinese_text_normalizer() -> "ZhNormalizer":
+    try:
+        from tn.chinese.normalizer import Normalizer as ZhNormalizer
+    except ImportError as exc:
+        raise _normalizer_import_error(exc) from exc
     return ZhNormalizer()
 
 
 @lru_cache(maxsize=1)
-def get_english_text_normalizer() -> EnNormalizer:
+def get_english_text_normalizer() -> "EnNormalizer":
+    try:
+        from tn.english.normalizer import Normalizer as EnNormalizer
+    except ImportError as exc:
+        raise _normalizer_import_error(exc) from exc
     return EnNormalizer()
 
 

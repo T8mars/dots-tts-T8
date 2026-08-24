@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:">
+  <title>T8star-Aix · dots.tts</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div class="eyebrow">T8STAR-AIX AUDIO STUDIO</div>
+      <h1>dots.tts</h1>
+      <p>Windows 便携语音工作室 · 48 kHz · 多语种零样本音色克隆</p>
+    </header>
+
+    <section class="status-card">
+      <div>
+        <span class="status-dot" id="status-dot"></span>
+        <strong id="status-text">正在检查运行环境…</strong>
+      </div>
+      <div class="status-actions">
+        <button class="ghost" id="open-logs">日志</button>
+        <button class="ghost" id="open-outputs">输出目录</button>
+        <button class="ghost" id="export-diagnostics">导出诊断包</button>
+      </div>
+    </section>
+
+    <section class="hardware-card">
+      <label>GPU 与显存建议</label>
+      <strong id="hardware-summary">正在检测 CUDA 与显存…</strong>
+      <span id="hardware-advice"></span>
+    </section>
+
+    <section class="grid">
+      <article class="model-card selected" data-model="soar">
+        <div class="badge">质量优先</div>
+        <h2>dots.tts SOAR</h2>
+        <p>最高音色相似度，适合正式配音和高质量克隆。</p>
+        <dl><dt>NFE</dt><dd>10–32</dd><dt>CFG</dt><dd>1.2</dd></dl>
+      </article>
+      <article class="model-card" data-model="mf-2steps">
+        <div class="badge fast">速度优先</div>
+        <h2>MF 2-Steps</h2>
+        <p>固定两步 sCM 推理，适合快速预览和连续生成。</p>
+        <dl><dt>NFE</dt><dd>2 固定</dd><dt>CFG</dt><dd>0 固定</dd></dl>
+      </article>
+      <article class="model-card" data-model="edit">
+        <div class="badge edit">语音编辑</div>
+        <h2>dots.tts Edit</h2>
+        <p>替换、插入、删除和调整局部语音，同时保留未编辑区域。</p>
+        <dl><dt>NFE</dt><dd>10–32</dd><dt>CFG</dt><dd>1.2</dd></dl>
+      </article>
+    </section>
+
+    <section class="setup-card">
+      <label>当前模型目录</label>
+      <div class="path-row">
+        <code id="model-path">尚未选择</code>
+        <button class="secondary" id="choose-model">选择目录</button>
+      </div>
+      <div id="issues" class="issues"></div>
+      <div class="buttons">
+        <button class="secondary" id="download-model">下载所选模型</button>
+        <button class="ghost hidden" id="cancel-download">取消下载</button>
+        <button class="primary" id="start" disabled>启动语音工作室</button>
+      </div>
+    </section>
+
+    <section class="update-card">
+      <div>
+        <label>桌面自动更新</label>
+        <strong id="update-message">尚未检查更新。</strong>
+        <div class="progress-track"><span id="update-progress"></span></div>
+      </div>
+      <div class="status-actions">
+        <button class="ghost" id="check-update">检查更新</button>
+        <button class="secondary hidden" id="download-update">下载并校验</button>
+        <button class="primary hidden" id="apply-update">安装并重启</button>
+      </div>
+    </section>
+
+    <section class="log-card">
+      <div class="log-title">实时日志</div>
+      <pre id="logs"></pre>
+    </section>
+
+    <footer>
+      <span>上游：studio-dots-ai/dots.tts v0.3.1 · T8 集成 v0.6.0</span>
+      <span>请只使用已获授权的参考音频，并明确标注 AI 生成语音。</span>
+    </footer>
+  </main>
+  <script src="setup.js"></script>
+</body>
+</html>
