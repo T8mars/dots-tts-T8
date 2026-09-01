@@ -6,13 +6,15 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 import zipfile
 from pathlib import Path
 
 EXCLUDED_PARTS = {
     ".t8-update-backups",
-    "ComfyUI-Node",
 }
+
+ZIP_EPOCH = (1980, 1, 1, 0, 0, 0)
 
 
 def sha256(path: Path) -> str:
@@ -37,6 +39,27 @@ def inventory(root: Path) -> dict[str, dict[str, object]]:
             "sha256": sha256(path),
         }
     return result
+
+
+def _write_deterministic_bytes(
+    bundle: zipfile.ZipFile, archive_name: str, payload: bytes
+) -> None:
+    info = zipfile.ZipInfo(archive_name, ZIP_EPOCH)
+    info.compress_type = zipfile.ZIP_DEFLATED
+    info.create_system = 3
+    info.external_attr = 0o100644 << 16
+    bundle.writestr(info, payload)
+
+
+def _write_deterministic_file(
+    bundle: zipfile.ZipFile, source: Path, archive_name: str
+) -> None:
+    info = zipfile.ZipInfo(archive_name, ZIP_EPOCH)
+    info.compress_type = zipfile.ZIP_DEFLATED
+    info.create_system = 3
+    info.external_attr = 0o100644 << 16
+    with source.open("rb") as input_stream, bundle.open(info, "w") as output_stream:
+        shutil.copyfileobj(input_stream, output_stream, length=1024 * 1024)
 
 
 def build_update(
@@ -79,12 +102,17 @@ def build_update(
     with zipfile.ZipFile(
         temporary, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6
     ) as bundle:
-        bundle.writestr(
+        _write_deterministic_bytes(
+            bundle,
             "update-manifest.json",
-            json.dumps(internal, ensure_ascii=False, indent=2),
+            json.dumps(internal, ensure_ascii=False, indent=2).encode("utf-8"),
         )
         for item in files:
-            bundle.write(current[item["path"]]["path"], f"payload/{item['path']}")
+            _write_deterministic_file(
+                bundle,
+                current[item["path"]]["path"],
+                f"payload/{item['path']}",
+            )
     os.replace(temporary, archive)
     external = {
         "schema_version": 1,

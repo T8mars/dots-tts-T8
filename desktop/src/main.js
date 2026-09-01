@@ -66,6 +66,20 @@ function logsDirectory() {
   return path.join(app.getPath("userData"), "logs");
 }
 
+function isolatedPythonEnvironment(extra = {}) {
+  const env = { ...process.env };
+  for (const key of Object.keys(env)) {
+    if (key.toUpperCase().startsWith("PYTHON")) delete env[key];
+  }
+  return {
+    ...env,
+    PYTHONUTF8: "1",
+    PYTHONNOUSERSITE: "1",
+    PYTHONDONTWRITEBYTECODE: "1",
+    ...extra
+  };
+}
+
 function readSettings() {
   try {
     return readJson(settingsPath());
@@ -135,14 +149,12 @@ function runPythonJson(scriptName, args = []) {
   const script = fs.existsSync(direct)
     ? direct
     : path.join(runtime.appRoot, "scripts", scriptName);
-  const pythonPath = [runtime.sourceRoot, runtime.sitePackages]
-    .concat(process.env.PYTHONPATH ? [process.env.PYTHONPATH] : [])
-    .join(path.delimiter);
+  const pythonPath = [runtime.sourceRoot, runtime.sitePackages].join(path.delimiter);
   return new Promise((resolve, reject) => {
     const child = spawn(runtime.pythonExe, [script, ...args], {
       cwd: runtime.appRoot,
       windowsHide: true,
-      env: { ...process.env, PYTHONUTF8: "1", PYTHONPATH: pythonPath }
+      env: isolatedPythonEnvironment({ PYTHONPATH: pythonPath })
     });
     let stdout = "";
     let stderr = "";
@@ -281,21 +293,17 @@ async function startAsrSidecar() {
   const discovery = asrDiscoveryPath();
   fs.mkdirSync(path.dirname(discovery), { recursive: true });
   try { fs.unlinkSync(discovery); } catch {}
-  const pythonPath = [runtime.sourceRoot, runtime.sitePackages]
-    .concat(process.env.PYTHONPATH ? [process.env.PYTHONPATH] : [])
-    .join(path.delimiter);
+  const pythonPath = [runtime.sourceRoot, runtime.sitePackages].join(path.delimiter);
   asrProcess = spawn(
     runtime.pythonExe,
     [script, "--host", "127.0.0.1", "--port", "0", "--discovery", discovery],
     {
       cwd: runtime.appRoot,
       windowsHide: true,
-      env: {
-        ...process.env,
-        PYTHONUTF8: "1",
+      env: isolatedPythonEnvironment({
         PYTHONPATH: pythonPath,
         HF_HOME: path.join(app.getPath("userData"), "hf-cache")
-      }
+      })
     }
   );
   const processRef = asrProcess;
@@ -322,6 +330,29 @@ async function startAsrSidecar() {
 async function startService() {
   if (pythonProcess && pythonProcess.exitCode === null) return state.serviceUrl;
   const validation = validateModelDirectory(state.modelKey, state.modelDir);
+  if (validation.valid) {
+    updateState({
+      phase: "verifying",
+      message: "正在执行完整 SHA-256 校验…",
+      modelValid: false,
+      modelIssues: []
+    });
+    try {
+      validation.issues.push(
+        ...(await validateFileHashes(
+          modelArtifact(state.modelKey).files,
+          state.modelDir,
+          (relative) => updateState({ message: `正在校验 ${relative}…` })
+        ))
+      );
+    } catch (error) {
+      validation.issues.push({
+        file: ".",
+        reason: `SHA-256 校验失败：${error.message}`
+      });
+    }
+    validation.valid = validation.issues.length === 0;
+  }
   if (!validation.valid) {
     updateState({
       phase: "model-required",
@@ -342,7 +373,6 @@ async function startService() {
   const url = `http://127.0.0.1:${activePort}`;
   const logFile = path.join(logsDirectory(), "dots-tts.log");
   const pythonPath = [runtime.sourceRoot, runtime.appRoot, runtime.sitePackages]
-    .concat(process.env.PYTHONPATH ? [process.env.PYTHONPATH] : [])
     .join(path.delimiter);
 
   const artifact = modelArtifact(state.modelKey);
@@ -385,12 +415,10 @@ async function startService() {
   pythonProcess = spawn(runtime.pythonExe, backendArgs, {
     cwd: runtime.appRoot,
     windowsHide: true,
-    env: {
-      ...process.env,
-      PYTHONUTF8: "1",
+    env: isolatedPythonEnvironment({
       PYTHONPATH: pythonPath,
       HF_HOME: path.join(app.getPath("userData"), "hf-cache")
-    }
+    })
   });
   const processRef = pythonProcess;
   processRef.stdout.on("data", (chunk) => appendLog(chunk.toString("utf8")));
@@ -469,9 +497,7 @@ async function downloadModel(modelKey) {
   const actualScript = fs.existsSync(script)
     ? script
     : path.join(runtime.appRoot, "scripts", "t8_download_model.py");
-  const pythonPath = [runtime.sourceRoot, runtime.sitePackages]
-    .concat(process.env.PYTHONPATH ? [process.env.PYTHONPATH] : [])
-    .join(path.delimiter);
+  const pythonPath = [runtime.sourceRoot, runtime.sitePackages].join(path.delimiter);
   updateState({ phase: "downloading", message: "正在下载并校验模型…", modelKey });
   appendLog(`Downloading ${modelKey} to ${targetRoot}`);
 
@@ -483,7 +509,7 @@ async function downloadModel(modelKey) {
   ], {
     cwd: runtime.appRoot,
     windowsHide: true,
-    env: { ...process.env, PYTHONUTF8: "1", PYTHONPATH: pythonPath }
+    env: isolatedPythonEnvironment({ PYTHONPATH: pythonPath })
   });
   const processRef = downloadProcess;
   const eventParser = new JsonLineParser();
@@ -646,7 +672,7 @@ function applyDesktopUpdate() {
       detached: true,
       windowsHide: true,
       stdio: "ignore",
-      env: { ...process.env, PYTHONUTF8: "1" }
+      env: isolatedPythonEnvironment()
     }
   );
   helper.unref();

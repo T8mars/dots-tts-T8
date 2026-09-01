@@ -75,6 +75,11 @@ def main() -> int:
     if not (node_root / "nodes_v3.py").is_file():
         raise FileNotFoundError(f"Invalid ComfyUI node root: {node_root}")
     module = load_nodes(node_root)
+    import folder_paths
+
+    folder_paths.add_model_folder_path(
+        "TTS", str(args.model_dir.resolve().parent), is_default=False
+    )
     model_names = {
         "soar": "dots.tts SOAR · Quality [soar]",
         "mf-2steps": "dots.tts MF 2-Steps · Fast [mf-2steps]",
@@ -121,8 +126,8 @@ def main() -> int:
             diarize=True,
             speaker_count=1,
             similarity_threshold=0.72,
-            asr_model="Qwen/Qwen3-ASR-0.6B",
-            aligner_model="Qwen/Qwen3-ForcedAligner-0.6B",
+            asr_model="Qwen/Qwen3-ASR-0.6B-hf",
+            aligner_model="Qwen/Qwen3-ForcedAligner-0.6B-hf",
             device="cuda:0",
             speaker_model=loader_output[0],
         )

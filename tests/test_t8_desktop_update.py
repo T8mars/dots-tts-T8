@@ -71,6 +71,42 @@ def test_desktop_delta_build_verify_apply_and_rollback_backup(tmp_path: Path) ->
     assert (backup / "stale.txt").read_text() == "remove"
 
 
+def test_desktop_delta_is_deterministic_and_includes_comfyui_node(
+    tmp_path: Path,
+) -> None:
+    previous = tmp_path / "previous"
+    current = tmp_path / "current"
+    _write_app(previous, app="same", stale=None, extra=None)
+    _write_app(current, app="same", stale=None, extra=None)
+    previous_node = previous / "ComfyUI-Node" / "comfyui-dots-tts-T8"
+    current_node = current / "ComfyUI-Node" / "comfyui-dots-tts-T8"
+    previous_node.mkdir(parents=True)
+    current_node.mkdir(parents=True)
+    (previous_node / "nodes_v3.py").write_text("old", encoding="utf-8")
+    (current_node / "nodes_v3.py").write_text("new", encoding="utf-8")
+
+    first, _ = build_update(
+        previous,
+        current,
+        tmp_path / "release-a",
+        version="0.6.1",
+        from_version="0.6.0",
+    )
+    second, _ = build_update(
+        previous,
+        current,
+        tmp_path / "release-b",
+        version="0.6.1",
+        from_version="0.6.0",
+    )
+
+    assert first.read_bytes() == second.read_bytes()
+    manifest, infos = load_manifest(first)
+    node_path = "ComfyUI-Node/comfyui-dots-tts-T8/nodes_v3.py"
+    assert node_path in {item["path"] for item in manifest["files"]}
+    assert f"payload/{node_path}" in infos
+
+
 def test_update_archive_rejects_unmanifested_entry(tmp_path: Path) -> None:
     archive = tmp_path / "bad.zip"
     with zipfile.ZipFile(archive, "w") as bundle:

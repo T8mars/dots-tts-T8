@@ -61,6 +61,11 @@ v0.6.0 增加官方 dots.tts.edit：可替换、插入、删除或调整已有�
 Edit 模型类型与编辑节点。桌面还会启动带随机令牌的本机 ASR 隔离服务，ComfyUI
 `auto` 模式可直接连接，避免把 Qwen ASR 的固定依赖安装进 ComfyUI 主环境。
 
+v0.6.1 将可选 ASR 迁移到固定 revision 的 Transformers 5 原生模型，修复语言继承、
+异常释放、断点续做预加载和模型缓存失效问题，并强化音频、路径、FFmpeg 与安全
+反序列化边界。桌面后端加载模型前会执行完整 SHA-256 校验，增量更新也会同步内置
+ComfyUI 节点。
+
 启动页会显示显存分档建议，并可一键导出不包含音频、模型、工作流或令牌的诊断 ZIP。
 完整桌面包可按小于 2 GiB 的分卷发布；下载全部分卷后运行随附的
 `Join-T8star-Aix-dots-tts.ps1`，会逐卷及整包执行 SHA-256 校验。
@@ -78,13 +83,13 @@ ComfyUI/models/TTS/dots.tts/dots.tts-mf-2steps/
 ComfyUI/models/TTS/dots.tts/dots.tts.edit/
 ```
 
-节点要求 Python 3.10-3.12、CUDA PyTorch，以及 `transformers>=4.57,<5`。节点的
+节点要求 Python 3.10-3.12、CUDA PyTorch，以及 `transformers>=5.5,<6`。节点的
 依赖清单不会覆盖 ComfyUI 的 Torch、Transformers、NumPy、Pydantic 等核心依赖，
 节点自身也不会调用 pip 或在导入时安装软件。
 
 ComfyUI 的 ASR 节点是可选功能。为避免 Manager 自动替换核心 Transformers，
-`qwen-asr` 不写入节点自动依赖；需要时请先备份 ComfyUI 环境，再手动安装
-`qwen-asr==0.0.6` 与 `transformers==4.57.6`。桌面整合包已经内置这部分运行依赖。
+`transformers` 不写入节点自动依赖；需要进程内 ASR 时请先备份 ComfyUI 环境，再
+手动安装 `transformers>=5.5,<6`。桌面整合包已经内置这部分运行依赖。
 
 ## Windows 兼容说明
 

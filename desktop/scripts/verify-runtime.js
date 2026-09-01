@@ -41,8 +41,8 @@ for (const relative of [
   "README_T8_INTEGRATION.md",
   "THIRD_PARTY_NOTICES_T8.md",
   "DISCLAIMER_T8.md",
-  "RELEASE_NOTES_v0.6.0.md",
-  "SECURITY_AUDIT_v0.6.0.md",
+  "RELEASE_NOTES_v0.6.1.md",
+  "SECURITY_AUDIT_v0.6.1.md",
   "t8-windows.txt",
   "LICENSE"
 ]) {
@@ -99,15 +99,25 @@ if (linkerLibraries.length) {
 const check = spawnSync(pythonExe, ["-c", [
   "import json, sys",
   `sys.path[:0] = [r'${sourceRoot}', r'${sitePackages}']`,
-  "import torch, gradio, qwen_asr, transformers, dots_tts, dots_tts_t8",
+  "import torch, gradio, transformers, dots_tts, dots_tts_t8",
   "assert torch.cuda.is_available(), 'Packaged CUDA runtime is unavailable'",
   "probe = torch.ones(8, device='cuda', dtype=torch.float32).sum().item()",
-  "assert transformers.__version__ == '4.57.6'",
-  "assert dots_tts_t8.__version__ == '0.6.0'",
-  "print(json.dumps({'torch': torch.__version__, 'cuda': torch.version.cuda, 'gpu': torch.cuda.get_device_name(0), 'probe': probe, 'gradio': gradio.__version__, 'transformers': transformers.__version__, 'qwen_asr': getattr(qwen_asr, '__version__', '0.0.6'), 't8': dots_tts_t8.__version__}))"
+  "assert transformers.__version__ == '5.16.1'",
+  "assert dots_tts_t8.__version__ == '0.6.1'",
+  "print(json.dumps({'torch': torch.__version__, 'cuda': torch.version.cuda, 'gpu': torch.cuda.get_device_name(0), 'probe': probe, 'gradio': gradio.__version__, 'transformers': transformers.__version__, 'asr_backend': 'transformers-native', 't8': dots_tts_t8.__version__}))"
 ].join("; ")], {
   encoding: "utf8",
-  env: { ...process.env, PYTHONUTF8: "1", PYTHONPATH: [sourceRoot, sitePackages].join(path.delimiter) }
+  env: Object.assign(
+    Object.fromEntries(
+      Object.entries(process.env).filter(([key]) => !key.toUpperCase().startsWith("PYTHON"))
+    ),
+    {
+      PYTHONUTF8: "1",
+      PYTHONNOUSERSITE: "1",
+      PYTHONDONTWRITEBYTECODE: "1",
+      PYTHONPATH: [sourceRoot, sitePackages].join(path.delimiter)
+    }
+  )
 });
 if (check.status !== 0) {
   console.error(check.stdout);

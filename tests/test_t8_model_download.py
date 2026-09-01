@@ -27,7 +27,12 @@ def test_download_retries_transient_failures(monkeypatch, tmp_path: Path) -> Non
                             "num_steps": 2,
                             "guidance_scale": 0.0,
                         },
-                        "files": {"config.json": {"size": 2}},
+                        "files": {
+                            "config.json": {
+                                "size": 2,
+                                "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+                            }
+                        },
                     }
                 },
             }

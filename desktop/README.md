@@ -58,11 +58,14 @@ v0.4.0 新增字幕保音高时长适配、队列暂停/继续/取消和失败�
 `timeline.srt` 和 `checkpoint.json`。
 
 v0.5.0 新增 Qwen3-ASR + ForcedAligner 自动字幕、CAM++ 说话人分离和可编辑波形字幕
-时间轴。桌面运行时会内置 `qwen-asr==0.0.6`；模型权重仍在首次使用时按固定 revision
+时间轴。桌面运行时使用 Transformers 5 原生 Qwen3-ASR；模型权重仍在首次使用时按固定 revision
 下载并校验，不进入发行归档。
 
 v0.6.0 新增官方 dots.tts Edit 工作室、独立 ASR sidecar、显存分档建议、一键诊断包、
 完整包校验分卷以及 `BUILDINFO.json` / `FILEMANIFEST.json` 构建溯源。
+
+v0.6.1 将 ASR 更新为 Transformers 5 原生实现，移除旧依赖链；同时增加模型启动前
+完整 SHA-256 校验、隔离的 Python 子进程环境，以及会同步 ComfyUI 节点的确定性增量包。
 
 桌面壳会读取同一 GitHub 仓库的稳定 Release，下载 `desktop-update.json` 与对应
 增量 ZIP。更新包支持续传、SHA-256、逐文件校验、失败回滚和本地备份。发布时可设置

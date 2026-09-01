@@ -4,19 +4,21 @@
 # compatible releases.
 torch==2.8.0
 torchaudio==2.8.0
-transformers==4.57.0
+transformers==5.16.1
+huggingface-hub==1.29.0
+tokenizers==0.23.1
 librosa==0.11.0
 soundfile==0.13.1
 numpy==2.2.6
 pydantic==2.12.5
 PyYAML==6.0.3
-safetensors==0.8.0rc0
-gradio==6.17.0
+safetensors==0.8.0
+gradio==6.17.3
+ffmpeg-python==0.2.0
 
 # Optional `full` extra.
 accelerate==1.12.0
 tensorboard==2.20.0
 ruff==0.15.12
 
-# Optional `edit_playground_asr` extra.
-qwen-asr==0.0.6
+# ASR uses the native Transformers 5 implementation; no legacy qwen-asr package.

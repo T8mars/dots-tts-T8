@@ -1,7 +1,7 @@
 {
   "name": "t8star-aix-dots-tts-desktop",
   "productName": "T8star-Aix · dots.tts",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Windows desktop integration for dots.tts by T8star-Aix",
   "main": "src/main.js",
   "author": "T8star-Aix",
@@ -20,5 +20,9 @@
     "@electron-forge/maker-squirrel": "7.11.2",
     "@electron-forge/maker-zip": "7.11.2",
     "electron": "43.3.0"
+  },
+  "overrides": {
+    "tar": "7.5.22",
+    "tmp": "0.2.7"
   }
 }

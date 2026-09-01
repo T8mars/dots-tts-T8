@@ -91,29 +91,29 @@ class Qwen3AsrRecognizer:
         device: str = "cuda:0",
     ) -> None:
         import torch
-        from qwen_asr import Qwen3ASRModel
+        from transformers import AutoModelForMultimodalLM, AutoProcessor
 
-        self.model = Qwen3ASRModel.from_pretrained(
+        self.processor = AutoProcessor.from_pretrained(model_name_or_path)
+        self.model = AutoModelForMultimodalLM.from_pretrained(
             model_name_or_path,
-            # qwen-asr 0.0.6 leaves the audio feature tensor in FP32. Loading
-            # the projection weights as BF16 therefore fails at inference with
-            # a matmul dtype mismatch on L20/A10 GPUs.
             dtype=torch.float32,
             device_map=device,
-            max_inference_batch_size=1,
-            max_new_tokens=256,
-        )
+        ).eval()
 
     def transcribe(self, audio_path: str) -> dict[str, str]:
-        result = self.model.transcribe(
-            audio=audio_path,
-            language=None,
-            return_time_stamps=False,
-        )[0]
-        text = str(result.text).strip()
+        import torch
+
+        inputs = self.processor.apply_transcription_request(audio=audio_path).to(
+            self.model.device, self.model.dtype
+        )
+        with torch.inference_mode():
+            output_ids = self.model.generate(**inputs, max_new_tokens=256)
+        generated_ids = output_ids[:, inputs["input_ids"].shape[1] :]
+        result = self.processor.decode(generated_ids, return_format="parsed")[0]
+        text = str(result.get("transcription", "")).strip()
         if not text:
             raise ValueError("No speech was recognized.")
-        return {"text": text, "language": str(result.language).strip()}
+        return {"text": text, "language": str(result.get("language", "")).strip()}
 
 
 def execute_recognition(

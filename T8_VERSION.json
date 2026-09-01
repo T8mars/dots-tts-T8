@@ -1,6 +1,6 @@
 {
-  "integration": "0.6.0",
-  "node": "0.6.0",
+  "integration": "0.6.1",
+  "node": "0.6.1",
   "upstream": "0.3.1",
-  "desktop_update_from": "0.5.0"
+  "desktop_update_from": "0.6.0"
 }

@@ -70,13 +70,13 @@ try {
                     status = $ConfigResponse.StatusCode
                     media_type = [string]$ConfigResponse.Headers["Content-Type"]
                     bytes = $RawConfig.Length
-                    qwen_asr = $RawConfig.Contains("Qwen/Qwen3-ASR-0.6B")
+                    qwen_asr = $RawConfig.Contains("Qwen/Qwen3-ASR-0.6B-hf")
                     prefix = $RawConfig.Substring(0, [Math]::Min(80, $RawConfig.Length))
                 }
                 $UiChecks = @{
                     project = $RawConfig.Contains("run_project_synthesis")
                     asr = $RawConfig.Contains("run_transcription_ui") -and
-                        $RawConfig.Contains("Qwen/Qwen3-ASR-0.6B")
+                        $RawConfig.Contains("Qwen/Qwen3-ASR-0.6B-hf")
                     timeline = $RawConfig.Contains("save_and_send_timeline_ui")
                 }
                 $ProjectUiVisible = -not ($UiChecks.Values -contains $false)
@@ -108,7 +108,7 @@ try {
         throw "Packaged backend did not become ready."
     }
     if (-not $ProjectUiVisible) {
-        throw "Packaged backend page does not contain the v0.6.0 ASR/timeline workbench."
+        throw "Packaged backend page does not contain the v0.6.1 ASR/timeline workbench."
     }
 }
 finally {

@@ -15,7 +15,6 @@ from typing import Any, Protocol
 import numpy as np
 import soundfile as sf
 
-from apps.gradio.service import PromptPreset
 from apps.edit_playground.constants import (
     DEFAULT_GUIDANCE_SCALE,
     DEFAULT_HOST,
@@ -35,6 +34,7 @@ from apps.edit_playground.constants import (
     SUPPORTED_ODE_METHODS,
 )
 from apps.edit_playground.editing import CompiledEdit, EditOperation, compile_edit
+from apps.gradio.service import PromptPreset
 from dots_tts.data.edit_instruction import (
     EditXVectorMode,
     normalize_edit_xvector_mode,

@@ -37,18 +37,19 @@ classifiers = [
 dependencies = [
     "torch>=2.8.0",
     "torchaudio>=2.8.0",
-    "transformers>=4.57.0",
-    "huggingface-hub",
+    "transformers>=5.5,<6",
+    "huggingface-hub>=1.5,<2",
     "loguru",
     "langcodes[data]",
     "gradio>=6.17,<7",
     "einops",
+    "ffmpeg-python>=0.2,<0.3",
     "librosa>=0.11.0",
     "soundfile>=0.13.1",
     "numpy>=2.2.6",
     "pydantic>=2.12.5,<3",
     "PyYAML>=6.0.3",
-    "safetensors>=0.8.0rc0",
+    "safetensors>=0.8.0",
     "torchdiffeq",
     "tqdm",
     "lingua-language-detector",
@@ -59,10 +60,9 @@ text_normalization = [
     "WeTextProcessing",
 ]
 edit_playground_asr = [
-    "qwen-asr==0.0.6",
 ]
 test = [
-    "pytest>=8.0",
+    "pytest>=9.0.3,<10",
 ]
 full = [
     "accelerate>=1.12.0",

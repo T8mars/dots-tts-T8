@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import platform
 import subprocess
 from datetime import datetime, timezone
@@ -28,6 +29,17 @@ def git_value(root: Path, *args: str) -> str | None:
         ).strip()
     except (OSError, subprocess.CalledProcessError):
         return None
+
+
+def build_timestamp(project_root: Path) -> str:
+    raw_epoch = os.environ.get("SOURCE_DATE_EPOCH") or git_value(
+        project_root, "log", "-1", "--format=%ct"
+    )
+    try:
+        epoch = int(raw_epoch) if raw_epoch is not None else 0
+    except ValueError as exc:
+        raise ValueError("SOURCE_DATE_EPOCH must be an integer Unix timestamp.") from exc
+    return datetime.fromtimestamp(epoch, timezone.utc).isoformat()
 
 
 def build_manifests(
@@ -61,7 +73,7 @@ def build_manifests(
     buildinfo = {
         "schema_version": 1,
         "version": version,
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": build_timestamp(project_root),
         "platform": "win32",
         "arch": "x64",
         "source": {

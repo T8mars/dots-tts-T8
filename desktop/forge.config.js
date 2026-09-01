@@ -68,8 +68,8 @@ module.exports = {
       path.join(projectRoot, "README_T8_INTEGRATION.md"),
       path.join(projectRoot, "THIRD_PARTY_NOTICES_T8.md"),
       path.join(projectRoot, "DISCLAIMER_T8.md"),
-      path.join(projectRoot, "RELEASE_NOTES_v0.6.0.md"),
-      path.join(projectRoot, "SECURITY_AUDIT_v0.6.0.md"),
+      path.join(projectRoot, "RELEASE_NOTES_v0.6.1.md"),
+      path.join(projectRoot, "SECURITY_AUDIT_v0.6.1.md"),
       path.join(projectRoot, "LICENSE")
     ],
     ignore: [

@@ -1,8 +1,9 @@
 param(
-    [string]$Version = "0.6.0",
-    [string]$NodeVersion = "0.6.0",
+    [string]$Version = "0.6.1",
+    [string]$NodeVersion = "0.6.1",
     [string]$PreviousPortableRoot = "",
-    [string]$PreviousVersion = "0.5.0",
+    [string]$PreviousVersion = "0.6.0",
+    [string]$ReleaseRoot = "",
     [ValidateSet("rar", "7z")]
     [string]$Format = "7z",
     [int]$PartSizeMB = 1800,
@@ -12,7 +13,12 @@ param(
 $ErrorActionPreference = "Stop"
 $ProjectRoot = Split-Path -Parent $PSScriptRoot
 $PortableRoot = Join-Path $ProjectRoot "desktop\out\T8star-Aix-dots-tts-win32-x64"
-$ReleaseRoot = Join-Path $ProjectRoot "release"
+if ($ReleaseRoot) {
+    $ReleaseRoot = [System.IO.Path]::GetFullPath($ReleaseRoot)
+}
+else {
+    $ReleaseRoot = Join-Path $ProjectRoot "release"
+}
 $NodeSource = Join-Path $ProjectRoot "comfyui-dots-tts-T8"
 $NodeTarget = Join-Path $PortableRoot "ComfyUI-Node\comfyui-dots-tts-T8"
 
